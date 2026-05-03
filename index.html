@@ -511,6 +511,7 @@
   /* ─────────────────────────────────────────────
      Game state
   ───────────────────────────────────────────── */
+  let raceStarted = false;
   let car = {};
   let gameRunning   = false;
   let score         = 0;
@@ -521,7 +522,7 @@
   let driftActive   = false;
   let driftCombo    = 0;
   let bestCombo     = 0;
-  let lapCrossed    = false;
+  let lapCrossed    = true;
 
   let skidMarks   = [];   // {x,y}
   let smokeParticles = []; // {x,y,life,r}
@@ -536,7 +537,7 @@
     // w2s rotates by (-camAngle + PI/2), and camAngle starts at PI/2,
     // so net rotation = 0 — car faces straight up on screen. Up arrow = forward.
     car = {
-      x: 6, y: 0,
+      x: 6, y: 10,
       angle: 0,
       vx: 0, vy: 0,
       speed: 0,
@@ -555,6 +556,13 @@
     camX = car.x;
     camY = car.y;
     camAngle = Math.PI / 2;
+    raceStarted = false;
+lapCrossed = true;
+
+setTimeout(() => {
+  raceStarted = true;
+  lapCrossed = false;
+}, 1000);   
   }
 
   /* ─────────────────────────────────────────────
@@ -663,7 +671,7 @@
 
     // Lap detection — crossing near start/finish
     const atFinish = Math.hypot(car.x - 6, car.y) < 9;
-    if (atFinish && !lapCrossed) {
+    if (raceStarted && atFinish && !lapCrossed) {
       lapCrossed = true;
       if (lap < TOTAL_LAPS) {
         lap++;

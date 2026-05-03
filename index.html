@@ -1,0 +1,1108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Drift Rush 3D</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;600&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%; height: 100%;
+      overflow: hidden;
+      background: #000;
+    }
+
+    body {
+      font-family: 'Rajdhani', sans-serif;
+    }
+
+    #game-root {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      background: #0a0a0f;
+      color: #fff;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* ── HUD ── */
+    #ui-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    #hud {
+      position: absolute;
+      top: 16px; left: 0; right: 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      padding: 0 20px;
+    }
+
+    .hud-panel {
+      background: rgba(0,0,0,0.65);
+      border: 1px solid rgba(255,200,0,0.3);
+      border-radius: 8px;
+      padding: 8px 14px;
+      backdrop-filter: blur(6px);
+      min-width: 80px;
+    }
+
+    .hud-label {
+      font-size: 10px;
+      color: #ffc800;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      font-family: 'Orbitron', monospace;
+    }
+
+    .hud-value {
+      font-size: 22px;
+      font-weight: 700;
+      font-family: 'Orbitron', monospace;
+      color: #fff;
+      line-height: 1.1;
+    }
+
+    /* ── Speedometer ── */
+    #speedometer {
+      position: absolute;
+      bottom: 20px;
+      right: 20px;
+      width: 120px;
+      height: 120px;
+      filter: drop-shadow(0 0 8px rgba(255,200,0,0.3));
+    }
+
+    /* ── Drift meter ── */
+    #drift-meter-container {
+      position: absolute;
+      bottom: 20px;
+      left: 20px;
+      width: 180px;
+    }
+
+    .meter-label {
+      font-size: 10px;
+      color: #ffc800;
+      letter-spacing: 2px;
+      font-family: 'Orbitron', monospace;
+      margin-bottom: 5px;
+      text-transform: uppercase;
+    }
+
+    .meter-bar-bg {
+      background: rgba(255,255,255,0.1);
+      border-radius: 4px;
+      height: 10px;
+      overflow: hidden;
+      border: 1px solid rgba(255,200,0,0.25);
+    }
+
+    .meter-bar-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.1s;
+      background: linear-gradient(90deg, #ffc800, #ff4444);
+    }
+
+    /* ── Combo / mini notification ── */
+    #combo-display {
+      position: absolute;
+      top: 48%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+
+    #combo-display.visible { opacity: 1; }
+
+    .combo-text {
+      font-family: 'Orbitron', monospace;
+      font-size: 32px;
+      font-weight: 900;
+      color: #ff4444;
+      text-shadow: 0 0 24px rgba(255,68,68,0.9);
+    }
+
+    .combo-sub {
+      font-family: 'Orbitron', monospace;
+      font-size: 13px;
+      color: #ffc800;
+      letter-spacing: 3px;
+      margin-top: 4px;
+    }
+
+    /* ── Drift score popup ── */
+    .drift-score-popup {
+      position: absolute;
+      font-family: 'Orbitron', monospace;
+      font-size: 20px;
+      font-weight: 900;
+      color: #ffc800;
+      pointer-events: none;
+      animation: popFloat 1.2s ease-out forwards;
+      text-shadow: 0 0 12px rgba(255,200,0,0.8);
+    }
+
+    @keyframes popFloat {
+      0%   { opacity: 1; transform: translateY(0) scale(0.7); }
+      30%  { opacity: 1; transform: translateY(-12px) scale(1.2); }
+      100% { opacity: 0; transform: translateY(-55px) scale(1); }
+    }
+
+    /* ── Screens ── */
+    #start-screen, #gameover-screen {
+      position: absolute;
+      inset: 0;
+      background: rgba(5, 2, 15, 0.92);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      pointer-events: all;
+    }
+
+    .game-title {
+      font-family: 'Orbitron', monospace;
+      font-size: clamp(32px, 8vw, 52px);
+      font-weight: 900;
+      color: #ffc800;
+      text-shadow: 0 0 40px rgba(255,200,0,0.45), 0 0 80px rgba(255,200,0,0.2);
+      letter-spacing: 5px;
+      line-height: 1.05;
+      text-align: center;
+    }
+
+    .game-title span { color: #ff4444; text-shadow: 0 0 40px rgba(255,68,68,0.5); }
+
+    .subtitle-tag {
+      font-size: 11px;
+      color: rgba(255,255,255,0.4);
+      letter-spacing: 5px;
+      text-transform: uppercase;
+      font-family: 'Orbitron', monospace;
+    }
+
+    .play-btn {
+      margin-top: 8px;
+      background: #ffc800;
+      color: #000;
+      border: none;
+      border-radius: 6px;
+      padding: 14px 48px;
+      font-family: 'Orbitron', monospace;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 3px;
+      cursor: pointer;
+      pointer-events: all;
+      transition: transform 0.1s, box-shadow 0.15s;
+      box-shadow: 0 0 24px rgba(255,200,0,0.45);
+    }
+
+    .play-btn:hover {
+      transform: scale(1.06);
+      box-shadow: 0 0 36px rgba(255,200,0,0.75);
+    }
+
+    .play-btn:active { transform: scale(0.97); }
+
+    .controls-hint {
+      font-size: 14px;
+      color: rgba(255,255,255,0.35);
+      text-align: center;
+      line-height: 2;
+      font-family: 'Rajdhani', sans-serif;
+      letter-spacing: 0.5px;
+    }
+
+    .controls-hint strong { color: #ffc800; font-weight: 600; }
+
+    .divider {
+      width: 80px;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(255,200,0,0.4), transparent);
+    }
+
+    /* Stat row on game over */
+    .stat-row {
+      display: flex;
+      gap: 32px;
+      margin: 4px 0;
+    }
+
+    .stat-item {
+      text-align: center;
+    }
+
+    .stat-item .s-label {
+      font-size: 10px;
+      color: rgba(255,255,255,0.4);
+      letter-spacing: 2px;
+      font-family: 'Orbitron', monospace;
+      text-transform: uppercase;
+    }
+
+    .stat-item .s-val {
+      font-size: 20px;
+      font-weight: 700;
+      font-family: 'Orbitron', monospace;
+      color: #fff;
+    }
+
+    /* ── Mobile controls ── */
+    #mobile-controls {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      display: none;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding: 10px 16px 18px;
+      pointer-events: all;
+    }
+
+    .ctrl-group { display: flex; gap: 8px; }
+
+    .ctrl-btn {
+      background: rgba(255,200,0,0.12);
+      border: 1px solid rgba(255,200,0,0.35);
+      border-radius: 10px;
+      color: #ffc800;
+      font-size: 20px;
+      width: 64px;
+      height: 56px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      -webkit-tap-highlight-color: transparent;
+      transition: background 0.08s;
+    }
+
+    .ctrl-btn:active,
+    .ctrl-btn.pressed { background: rgba(255,200,0,0.3); }
+
+    @media (pointer: coarse) {
+      #mobile-controls { display: flex; }
+      #drift-meter-container { bottom: 90px; }
+      #speedometer { bottom: 90px; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="game-root">
+  <canvas id="gc"></canvas>
+
+  <div id="ui-overlay">
+    <!-- HUD top bar -->
+    <div id="hud">
+      <div class="hud-panel">
+        <div class="hud-label">Score</div>
+        <div class="hud-value" id="score-disp">0</div>
+      </div>
+      <div class="hud-panel" style="text-align:center">
+        <div class="hud-label">Lap</div>
+        <div class="hud-value" id="lap-disp">1 / 3</div>
+      </div>
+      <div class="hud-panel" style="text-align:right">
+        <div class="hud-label">Best</div>
+        <div class="hud-value" id="best-disp">0</div>
+      </div>
+    </div>
+
+    <!-- Drift meter -->
+    <div id="drift-meter-container">
+      <div class="meter-label">⚡ Drift</div>
+      <div class="meter-bar-bg">
+        <div class="meter-bar-fill" id="drift-bar" style="width:0%"></div>
+      </div>
+    </div>
+
+    <!-- Speedometer SVG -->
+    <svg id="speedometer" viewBox="0 0 120 120">
+      <circle cx="60" cy="60" r="54" fill="rgba(0,0,0,0.65)" stroke="rgba(255,200,0,0.3)" stroke-width="1.2"/>
+      <circle cx="60" cy="60" r="46" fill="none" stroke="rgba(255,255,255,0.04)" stroke-width="6"/>
+      <path id="speed-arc" d="" fill="none" stroke="#ffc800" stroke-width="5" stroke-linecap="round"/>
+      <text x="60" y="57" text-anchor="middle" font-family="Orbitron,monospace" font-size="22" font-weight="700" fill="#ffffff" id="speed-text">0</text>
+      <text x="60" y="70" text-anchor="middle" font-family="Orbitron,monospace" font-size="8" fill="rgba(255,200,0,0.65)" letter-spacing="2">KM/H</text>
+    </svg>
+
+    <!-- Combo display -->
+    <div id="combo-display">
+      <div class="combo-text" id="combo-text">x3 COMBO!</div>
+      <div class="combo-sub">DRIFT KING</div>
+    </div>
+  </div><!-- /ui-overlay -->
+
+  <!-- Start screen -->
+  <div id="start-screen">
+    <div class="game-title">DRIFT<br/><span>RUSH 3D</span></div>
+    <div class="subtitle-tag">Asphalt Edition</div>
+    <div class="divider"></div>
+    <button class="play-btn" id="start-btn">START RACE</button>
+    <div class="controls-hint">
+      <strong>↑</strong> Accelerate &nbsp;·&nbsp; <strong>↓</strong> Brake &nbsp;·&nbsp; <strong>← →</strong> Steer<br/>
+      <strong>SPACE</strong> Handbrake — hold through corners to drift<br/>
+      Chain drifts for <strong>combo multipliers</strong> &amp; bonus score!
+    </div>
+  </div>
+
+  <!-- Game over screen -->
+  <div id="gameover-screen" style="display:none">
+    <div class="game-title" style="font-size:clamp(22px,5vw,34px)" id="end-reason">RACE COMPLETE</div>
+    <div class="divider"></div>
+    <div class="stat-row">
+      <div class="stat-item">
+        <div class="s-label">Final Score</div>
+        <div class="s-val" id="final-score" style="color:#ffc800;font-size:36px">0</div>
+      </div>
+    </div>
+    <div class="stat-row">
+      <div class="stat-item">
+        <div class="s-label">Best Combo</div>
+        <div class="s-val" id="best-combo-disp">x1</div>
+      </div>
+      <div class="stat-item">
+        <div class="s-label">All-Time Best</div>
+        <div class="s-val" id="alltime-disp" style="color:#ffc800">0</div>
+      </div>
+    </div>
+    <button class="play-btn" id="restart-btn">RACE AGAIN</button>
+  </div>
+
+  <!-- Mobile touch controls -->
+  <div id="mobile-controls">
+    <div class="ctrl-group">
+      <div class="ctrl-btn" id="btn-left">◀</div>
+      <div class="ctrl-btn" id="btn-right">▶</div>
+    </div>
+    <div class="ctrl-btn" id="btn-brake">⬇</div>
+    <div class="ctrl-group">
+      <div class="ctrl-btn" id="btn-drift">⚡</div>
+      <div class="ctrl-btn" id="btn-accel">⬆</div>
+    </div>
+  </div>
+</div><!-- /game-root -->
+
+<script>
+(function () {
+  'use strict';
+
+  /* ─────────────────────────────────────────────
+     DOM refs
+  ───────────────────────────────────────────── */
+  const canvas     = document.getElementById('gc');
+  const ctx        = canvas.getContext('2d');
+  const root       = document.getElementById('game-root');
+  const overlay    = document.getElementById('ui-overlay');
+  const scoreDisp  = document.getElementById('score-disp');
+  const bestDisp   = document.getElementById('best-disp');
+  const lapDisp    = document.getElementById('lap-disp');
+  const driftBar   = document.getElementById('drift-bar');
+  const speedText  = document.getElementById('speed-text');
+  const speedArc   = document.getElementById('speed-arc');
+  const comboDisp  = document.getElementById('combo-display');
+  const comboText  = document.getElementById('combo-text');
+  const startScr   = document.getElementById('start-screen');
+  const gameoverScr= document.getElementById('gameover-screen');
+  const finalScore = document.getElementById('final-score');
+  const bestComboD = document.getElementById('best-combo-disp');
+  const alltimeD   = document.getElementById('alltime-disp');
+
+  /* ─────────────────────────────────────────────
+     Canvas resize
+  ───────────────────────────────────────────── */
+  function resize() {
+    canvas.width  = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  /* ─────────────────────────────────────────────
+     Track spline
+  ───────────────────────────────────────────── */
+  const TRACK_SCALE = 5.5;
+  const TRACK_WIDTH = 15;   // half-width in world units
+
+  const trackCtrlPts = [
+    {x:0,   y:0},   {x:45,  y:0},   {x:85,  y:-18},
+    {x:115, y:-45}, {x:125, y:-88}, {x:105, y:-130},
+    {x:62,  y:-152},{x:0,   y:-162},{x:-62, y:-152},
+    {x:-105,y:-130},{x:-125,y:-88}, {x:-115,y:-45},
+    {x:-85, y:-18}, {x:-45, y:0}
+  ];
+
+  const SPLINE_SEGS = 240;
+  const splinePoints = [];
+
+  function catmull(pts, t) {
+    const n = pts.length;
+    const raw = t * n;
+    const i   = Math.floor(raw);
+    const f   = raw - i;
+    const p0  = pts[(i - 1 + n) % n];
+    const p1  = pts[i % n];
+    const p2  = pts[(i + 1) % n];
+    const p3  = pts[(i + 2) % n];
+    const f2  = f * f, f3 = f2 * f;
+    return {
+      x: 0.5*((-p0.x+3*p1.x-3*p2.x+p3.x)*f3+(2*p0.x-5*p1.x+4*p2.x-p3.x)*f2+(-p0.x+p2.x)*f+2*p1.x),
+      y: 0.5*((-p0.y+3*p1.y-3*p2.y+p3.y)*f3+(2*p0.y-5*p1.y+4*p2.y-p3.y)*f2+(-p0.y+p2.y)*f+2*p1.y)
+    };
+  }
+
+  for (let i = 0; i <= SPLINE_SEGS; i++) {
+    splinePoints.push(catmull(trackCtrlPts, i / SPLINE_SEGS));
+  }
+
+  /* ─────────────────────────────────────────────
+     Input
+  ───────────────────────────────────────────── */
+  const keys = {};
+  const mobileKeys = {};
+
+  document.addEventListener('keydown', e => {
+    keys[e.key] = true;
+    if (e.key === ' ') e.preventDefault();
+  });
+  document.addEventListener('keyup', e => { keys[e.key] = false; });
+
+  function bindBtn(id, key) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const press = e => { e.preventDefault(); mobileKeys[key] = true; el.classList.add('pressed'); };
+    const release = e => { e.preventDefault(); mobileKeys[key] = false; el.classList.remove('pressed'); };
+    el.addEventListener('touchstart', press, { passive: false });
+    el.addEventListener('touchend',   release, { passive: false });
+    el.addEventListener('touchcancel',release, { passive: false });
+    el.addEventListener('mousedown',  press);
+    el.addEventListener('mouseup',    release);
+    el.addEventListener('mouseleave', release);
+  }
+  bindBtn('btn-left',  'ArrowLeft');
+  bindBtn('btn-right', 'ArrowRight');
+  bindBtn('btn-accel', 'ArrowUp');
+  bindBtn('btn-brake', 'ArrowDown');
+  bindBtn('btn-drift', ' ');
+
+  function pressed(k) { return !!(keys[k] || mobileKeys[k]); }
+
+  /* ─────────────────────────────────────────────
+     Game state
+  ───────────────────────────────────────────── */
+  let car = {};
+  let gameRunning   = false;
+  let score         = 0;
+  let bestScore     = 0;
+  let lap           = 1;
+  const TOTAL_LAPS  = 3;
+  let driftAccum    = 0;
+  let driftActive   = false;
+  let driftCombo    = 0;
+  let bestCombo     = 0;
+  let lapCrossed    = false;
+
+  let skidMarks   = [];   // {x,y}
+  let smokeParticles = []; // {x,y,life,r}
+  let trackGlow   = [];   // {x,y,life}
+
+  // Camera
+  let camX = 0, camY = 0, camAngle = 0;
+  const CAM_ZOOM = TRACK_SCALE;
+
+  function resetGame() {
+    // angle=0 means pointing in +X world direction.
+    // w2s rotates by (-camAngle + PI/2), and camAngle starts at PI/2,
+    // so net rotation = 0 — car faces straight up on screen. Up arrow = forward.
+    car = {
+      x: 6, y: 0,
+      angle: 0,
+      vx: 0, vy: 0,
+      speed: 0,
+      driftAngle: 0
+    };
+    score = 0;
+    lap   = 1;
+    driftAccum  = 0;
+    driftActive = false;
+    driftCombo  = 0;
+    bestCombo   = 0;
+    lapCrossed  = false;
+    skidMarks   = [];
+    smokeParticles = [];
+    trackGlow   = [];
+    camX = car.x;
+    camY = car.y;
+    camAngle = Math.PI / 2;
+  }
+
+  /* ─────────────────────────────────────────────
+     Physics update
+  ───────────────────────────────────────────── */
+  function update(dt) {
+    if (!gameRunning) return;
+
+    const MAX_SPEED  = 24;
+    const ACCEL      = 15;
+    const BRAKE_PWR  = 20;
+    const TURN_RATE  = 2.4;
+    const FRICTION   = 0.93;
+    const HB_DRIFT   = 0.28;  // handbrake drift factor
+
+    const handbrake  = pressed(' ');
+    const fwd        = pressed('ArrowUp');
+    const bwd        = pressed('ArrowDown');
+    const left       = pressed('ArrowLeft');
+    const right      = pressed('ArrowRight');
+
+    // Speed scalar — driven purely by input
+    if (fwd)       car.speed = Math.min(car.speed + ACCEL * dt, MAX_SPEED);
+    else if (bwd)  car.speed = Math.max(car.speed - BRAKE_PWR * dt, -MAX_SPEED * 0.35);
+    else           car.speed = car.speed * 0.97 - Math.sign(car.speed) * 0.3 * dt;
+
+    // Steering
+    const speedRatio = Math.min(1, Math.abs(car.speed) / MAX_SPEED);
+    const driftBoost = handbrake ? 1.4 : 1;
+    if (left)  car.angle -= TURN_RATE * speedRatio * driftBoost * dt;
+    if (right) car.angle += TURN_RATE * speedRatio * driftBoost * dt;
+
+    // Drift angle smoothing
+    const driftMix = handbrake ? HB_DRIFT : 0.8;
+    car.driftAngle = car.driftAngle * driftMix + car.angle * (1 - driftMix);
+
+    // Direct position update — no velocity accumulation fighting speed
+    const moveAngle = handbrake ? car.driftAngle : car.angle;
+    car.x += Math.cos(moveAngle) * car.speed * dt;
+    car.y += Math.sin(moveAngle) * car.speed * dt;
+
+    // Keep vx/vy in sync for drift angle calc only
+    car.vx = Math.cos(moveAngle) * car.speed;
+    car.vy = Math.sin(moveAngle) * car.speed;
+
+    // Drift scoring
+    const velAngle    = Math.atan2(car.vy, car.vx);
+    const angleDiff   = Math.abs(((car.angle - velAngle) + Math.PI * 3) % (Math.PI * 2) - Math.PI);
+    const isDrifting  = handbrake && Math.abs(car.speed) > 4 && angleDiff > 0.22;
+
+    if (isDrifting) {
+      driftAccum += angleDiff * Math.abs(car.speed) * dt * 18;
+
+      if (!driftActive) {
+        driftCombo++;
+        bestCombo = Math.max(bestCombo, driftCombo);
+        driftActive = true;
+      }
+
+      // Smoke
+      if (Math.random() < 0.55) {
+        smokeParticles.push({
+          x: car.x - Math.cos(car.angle) * 1.8,
+          y: car.y - Math.sin(car.angle) * 1.8,
+          life: 1,
+          r: 0.6,
+          vx: (Math.random() - 0.5) * 0.3,
+          vy: (Math.random() - 0.5) * 0.3
+        });
+      }
+
+      // Skid marks
+      skidMarks.push({ x: car.x, y: car.y });
+      if (skidMarks.length > 600) skidMarks.shift();
+
+      // Track glow
+      if (Math.random() < 0.2) {
+        trackGlow.push({ x: car.x, y: car.y, life: 1 });
+      }
+    } else {
+      if (driftActive && driftAccum > 20) {
+        const multiplier = 1 + driftCombo * 0.35;
+        const pts = Math.round(driftAccum * multiplier);
+        score += pts;
+        spawnPopup('+' + pts + (driftCombo >= 3 ? '🔥' : ''));
+        if (driftCombo >= 3) triggerCombo(driftCombo);
+      }
+      if (!isDrifting && driftActive) {
+        driftAccum = 0;
+      }
+      driftActive = false;
+    }
+
+    // Smoke fade & move
+    smokeParticles = smokeParticles.filter(s => s.life > 0);
+    smokeParticles.forEach(s => {
+      s.life -= dt * 1.8;
+      s.r    += dt * 3;
+      s.x    += s.vx;
+      s.y    += s.vy;
+    });
+
+    // Track glow fade
+    trackGlow = trackGlow.filter(g => g.life > 0);
+    trackGlow.forEach(g => { g.life -= dt * 3; });
+
+    // Lap detection — crossing near start/finish
+    const atFinish = Math.hypot(car.x - 6, car.y) < 9;
+    if (atFinish && !lapCrossed) {
+      lapCrossed = true;
+      if (lap < TOTAL_LAPS) {
+        lap++;
+        score += 600;
+        spawnPopup('LAP ' + lap + '! +600');
+      } else {
+        endGame();
+        return;
+      }
+    }
+    if (!atFinish) lapCrossed = false;
+
+    // Off-road detection — find nearest spline point, check distance
+    let minDist = Infinity;
+    for (let i = 0; i < SPLINE_SEGS; i++) {
+      const d = Math.hypot(car.x - splinePoints[i].x, car.y - splinePoints[i].y);
+      if (d < minDist) minDist = d;
+    }
+    if (minDist > TRACK_WIDTH * 0.72) {
+      endGame('OFF ROAD!');
+      return;
+    }
+
+    // Camera — smooth follow, always behind car
+    camX += (car.x - camX) * 0.07;
+    camY += (car.y - camY) * 0.07;
+    // target: car.angle + PI/2 keeps car pointing up the screen
+    const targetAngle = car.angle + Math.PI / 2;
+    const da = ((targetAngle - camAngle) + Math.PI * 3) % (Math.PI * 2) - Math.PI;
+    camAngle += da * 0.055;
+
+    updateHUD();
+  }
+
+  /* ─────────────────────────────────────────────
+     HUD update
+  ───────────────────────────────────────────── */
+  function updateHUD() {
+    scoreDisp.textContent = score;
+    bestDisp.textContent  = bestScore;
+    lapDisp.textContent   = lap + ' / ' + TOTAL_LAPS;
+    driftBar.style.width  = Math.min(100, driftAccum / 6) + '%';
+
+    const spd = Math.round(Math.abs(car.speed) * 11);
+    speedText.textContent = spd;
+
+    const pct    = Math.min(1, Math.abs(car.speed) / 24);
+    const startA = 0.75 * Math.PI;
+    const endA   = startA + pct * 1.5 * Math.PI;
+    speedArc.setAttribute('d', arcPath(60, 60, 38, startA, endA));
+  }
+
+  function arcPath(cx, cy, r, a0, a1) {
+    if (a1 <= a0 + 0.01) a1 = a0 + 0.01;
+    const x1 = cx + r * Math.cos(a0), y1 = cy + r * Math.sin(a0);
+    const x2 = cx + r * Math.cos(a1), y2 = cy + r * Math.sin(a1);
+    const la = a1 - a0 > Math.PI ? 1 : 0;
+    return `M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r} ${r} 0 ${la} 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+  }
+
+  /* ─────────────────────────────────────────────
+     UI helpers
+  ───────────────────────────────────────────── */
+  function spawnPopup(text) {
+    const el  = document.createElement('div');
+    el.className = 'drift-score-popup';
+    el.textContent = text;
+    el.style.left  = (canvas.width  * 0.5 + (Math.random() - 0.5) * 140) + 'px';
+    el.style.top   = (canvas.height * 0.52 + (Math.random() - 0.5) * 50) + 'px';
+    overlay.appendChild(el);
+    setTimeout(() => el.remove(), 1300);
+  }
+
+  let comboTimer;
+  function triggerCombo(n) {
+    comboText.textContent = 'x' + n + ' COMBO!';
+    comboDisp.classList.add('visible');
+    clearTimeout(comboTimer);
+    comboTimer = setTimeout(() => comboDisp.classList.remove('visible'), 1600);
+  }
+
+  /* ─────────────────────────────────────────────
+     World → Screen
+  ───────────────────────────────────────────── */
+  function w2s(wx, wy) {
+    const dx  = wx - camX, dy = wy - camY;
+    const rot = -camAngle + Math.PI / 2;
+    const rx  = dx * Math.cos(rot) - dy * Math.sin(rot);
+    const ry  = dx * Math.sin(rot) + dy * Math.cos(rot);
+    return {
+      sx: canvas.width  / 2 + rx * CAM_ZOOM,
+      sy: canvas.height * 0.58 - ry * CAM_ZOOM
+    };
+  }
+
+  /* ─────────────────────────────────────────────
+     Render
+  ───────────────────────────────────────────── */
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Sky
+    const sky = ctx.createLinearGradient(0, 0, 0, canvas.height * 0.58);
+    sky.addColorStop(0, '#060215');
+    sky.addColorStop(0.5, '#110a30');
+    sky.addColorStop(1, '#1e0a40');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, canvas.width, canvas.height * 0.58);
+
+    // Ground
+    const ground = ctx.createLinearGradient(0, canvas.height * 0.58, 0, canvas.height);
+    ground.addColorStop(0, '#0e0e18');
+    ground.addColorStop(1, '#080810');
+    ctx.fillStyle = ground;
+    ctx.fillRect(0, canvas.height * 0.58, canvas.width, canvas.height * 0.42);
+
+    drawStars();
+    drawNeonHorizon();
+    drawTrack();
+    drawSkidMarks();
+    drawTrackGlow();
+    drawSmoke();
+    drawStartFinish();
+    drawCar();
+    drawMiniMap();
+  }
+
+  function drawStars() {
+    ctx.save();
+    for (let i = 0; i < 80; i++) {
+      const sx   = (i * 137.5 % canvas.width);
+      const sy   = (i * 97.3  % (canvas.height * 0.55));
+      const size = i % 7 === 0 ? 1.5 : 0.8;
+      const alpha = 0.3 + (i % 4) * 0.15;
+      ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+      ctx.fillRect(sx, sy, size, size);
+    }
+    ctx.restore();
+  }
+
+  function drawNeonHorizon() {
+    // Subtle city-glow on horizon
+    const hy = canvas.height * 0.58;
+    const grd = ctx.createLinearGradient(0, hy - 30, 0, hy + 20);
+    grd.addColorStop(0, 'rgba(80,0,160,0)');
+    grd.addColorStop(0.5, 'rgba(80,0,160,0.18)');
+    grd.addColorStop(1, 'rgba(20,0,60,0)');
+    ctx.fillStyle = grd;
+    ctx.fillRect(0, hy - 30, canvas.width, 50);
+  }
+
+  function drawTrack() {
+    ctx.save();
+
+    // Outer glow
+    ctx.beginPath();
+    const sp0 = w2s(splinePoints[0].x, splinePoints[0].y);
+    ctx.moveTo(sp0.sx, sp0.sy);
+    for (let i = 1; i <= SPLINE_SEGS; i++) {
+      const sp = w2s(splinePoints[i % SPLINE_SEGS].x, splinePoints[i % SPLINE_SEGS].y);
+      ctx.lineTo(sp.sx, sp.sy);
+    }
+    ctx.closePath();
+    ctx.strokeStyle = 'rgba(140,60,255,0.12)';
+    ctx.lineWidth = (TRACK_WIDTH + 4) * CAM_ZOOM;
+    ctx.stroke();
+
+    // Track surface
+    ctx.strokeStyle = '#1c1c28';
+    ctx.lineWidth = TRACK_WIDTH * CAM_ZOOM;
+    ctx.stroke();
+
+    // Track edge highlight
+    ctx.strokeStyle = 'rgba(255,200,0,0.12)';
+    ctx.lineWidth = (TRACK_WIDTH) * CAM_ZOOM;
+    ctx.stroke();
+
+    // Inner road texture lines
+    ctx.strokeStyle = '#222230';
+    ctx.lineWidth = (TRACK_WIDTH - 1.5) * CAM_ZOOM;
+    ctx.stroke();
+
+    // Dashed centre line
+    ctx.strokeStyle = 'rgba(255,200,0,0.22)';
+    ctx.lineWidth = 0.6;
+    ctx.setLineDash([5 * CAM_ZOOM, 7 * CAM_ZOOM]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Red-white curb edges
+    for (let side = -1; side <= 1; side += 2) {
+      ctx.beginPath();
+      const e0 = splinePoints[0];
+      const ep0 = w2s(e0.x, e0.y);
+      ctx.moveTo(ep0.sx, ep0.sy);
+      for (let i = 1; i <= SPLINE_SEGS; i++) {
+        const ep = w2s(splinePoints[i % SPLINE_SEGS].x, splinePoints[i % SPLINE_SEGS].y);
+        ctx.lineTo(ep.sx, ep.sy);
+      }
+      ctx.closePath();
+      ctx.strokeStyle = 'rgba(220,30,30,0.5)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  function drawSkidMarks() {
+    if (skidMarks.length < 2) return;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(20,10,5,0.55)';
+    ctx.lineWidth   = 1.8;
+    ctx.lineCap     = 'round';
+    ctx.beginPath();
+    const s0 = w2s(skidMarks[0].x, skidMarks[0].y);
+    ctx.moveTo(s0.sx, s0.sy);
+    for (let i = 1; i < skidMarks.length; i++) {
+      const s = w2s(skidMarks[i].x, skidMarks[i].y);
+      ctx.lineTo(s.sx, s.sy);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawTrackGlow() {
+    trackGlow.forEach(g => {
+      const p = w2s(g.x, g.y);
+      ctx.save();
+      ctx.globalAlpha = g.life * 0.3;
+      const rad = ctx.createRadialGradient(p.sx, p.sy, 0, p.sx, p.sy, 12 * CAM_ZOOM * 0.5);
+      rad.addColorStop(0, '#ff8800');
+      rad.addColorStop(1, 'transparent');
+      ctx.fillStyle = rad;
+      ctx.beginPath();
+      ctx.arc(p.sx, p.sy, 12 * CAM_ZOOM * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+  }
+
+  function drawSmoke() {
+    smokeParticles.forEach(s => {
+      const p = w2s(s.x, s.y);
+      ctx.save();
+      ctx.globalAlpha = s.life * 0.35;
+      ctx.fillStyle = '#b8b0c8';
+      ctx.beginPath();
+      ctx.arc(p.sx, p.sy, s.r * CAM_ZOOM, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+  }
+
+  function drawStartFinish() {
+    const p    = w2s(6, 0);
+    const rot  = -camAngle + Math.PI / 2;
+    const perpX = Math.cos(rot + Math.PI / 2);
+    const perpY = Math.sin(rot + Math.PI / 2);
+    const halfW = TRACK_WIDTH * CAM_ZOOM * 0.5;
+    const sqSz  = 4 * CAM_ZOOM * 0.35;
+    const cols  = 5;
+    const rows  = Math.ceil(halfW * 2 / sqSz);
+
+    ctx.save();
+    ctx.translate(p.sx, p.sy);
+    ctx.rotate(rot);
+    for (let r = -rows / 2; r < rows / 2; r++) {
+      for (let c = -cols / 2; c < cols / 2; c++) {
+        ctx.fillStyle = (r + c) % 2 === 0 ? '#fff' : '#111';
+        ctx.fillRect(c * sqSz, r * sqSz, sqSz, sqSz);
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawCar() {
+    const p        = w2s(car.x, car.y);
+    const worldRot = -camAngle + Math.PI / 2;
+    const drawAng  = car.angle + worldRot;
+
+    ctx.save();
+    ctx.translate(p.sx, p.sy);
+    ctx.rotate(drawAng);
+
+    const cw = CAM_ZOOM * 1.7;
+    const cl = CAM_ZOOM * 3.4;
+
+    // Shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    ctx.beginPath();
+    ctx.ellipse(2, 3, cw * 0.7, cl * 0.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Body base
+    ctx.fillStyle = '#cc1a1a';
+    roundRect(ctx, -cw * 0.5, -cl * 0.5, cw, cl, 3);
+    ctx.fill();
+
+    // Body highlight
+    ctx.fillStyle = '#e83030';
+    roundRect(ctx, -cw * 0.4, -cl * 0.48, cw * 0.8, cl * 0.65, 2);
+    ctx.fill();
+
+    // Roof
+    ctx.fillStyle = '#aa1010';
+    roundRect(ctx, -cw * 0.38, -cl * 0.26, cw * 0.76, cl * 0.44, 2);
+    ctx.fill();
+
+    // Windshield front
+    ctx.fillStyle = 'rgba(140,215,255,0.55)';
+    roundRect(ctx, -cw * 0.32, -cl * 0.44, cw * 0.64, cl * 0.2, 1);
+    ctx.fill();
+
+    // Rear window
+    ctx.fillStyle = 'rgba(100,180,240,0.4)';
+    roundRect(ctx, -cw * 0.30, cl * 0.22, cw * 0.6, cl * 0.14, 1);
+    ctx.fill();
+
+    // Headlights
+    ctx.fillStyle = '#ffee99';
+    ctx.fillRect(-cw * 0.48, -cl * 0.49, cw * 0.22, 2.5);
+    ctx.fillRect( cw * 0.26, -cl * 0.49, cw * 0.22, 2.5);
+
+    // Taillights
+    ctx.fillStyle = '#ff2200';
+    ctx.fillRect(-cw * 0.48, cl * 0.44, cw * 0.22, 2.5);
+    ctx.fillRect( cw * 0.26, cl * 0.44, cw * 0.22, 2.5);
+
+    // Wheels
+    ctx.fillStyle = '#111';
+    const wx = cw * 0.46, ww = cw * 0.18, wh = cl * 0.22;
+    ctx.fillRect(-wx - ww * 0.5, -cl * 0.38, ww, wh);
+    ctx.fillRect( wx - ww * 0.5, -cl * 0.38, ww, wh);
+    ctx.fillRect(-wx - ww * 0.5,  cl * 0.16, ww, wh);
+    ctx.fillRect( wx - ww * 0.5,  cl * 0.16, ww, wh);
+
+    ctx.restore();
+  }
+
+  function roundRect(c, x, y, w, h, r) {
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.lineTo(x + w - r, y);
+    c.arcTo(x + w, y, x + w, y + r, r);
+    c.lineTo(x + w, y + h - r);
+    c.arcTo(x + w, y + h, x + w - r, y + h, r);
+    c.lineTo(x + r, y + h);
+    c.arcTo(x, y + h, x, y + h - r, r);
+    c.lineTo(x, y + r);
+    c.arcTo(x, y, x + r, y, r);
+    c.closePath();
+  }
+
+  function drawMiniMap() {
+    const mmSize = 100;
+    const mmX = canvas.width - mmSize - 12;
+    const mmY = 12;
+    const mmScale = 0.52;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    roundRect(ctx, mmX, mmY, mmSize, mmSize, 8);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,200,0,0.25)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.rect(mmX, mmY, mmSize, mmSize);
+    ctx.clip();
+
+    const cx = mmX + mmSize / 2;
+    const cy = mmY + mmSize / 2;
+
+    // Track on minimap
+    ctx.beginPath();
+    ctx.strokeStyle = 'rgba(100,100,130,0.8)';
+    ctx.lineWidth = 5;
+    const mm0 = splinePoints[0];
+    ctx.moveTo(cx + mm0.x * mmScale, cy - mm0.y * mmScale);
+    for (let i = 1; i <= SPLINE_SEGS; i++) {
+      const mp = splinePoints[i % SPLINE_SEGS];
+      ctx.lineTo(cx + mp.x * mmScale, cy - mp.y * mmScale);
+    }
+    ctx.closePath();
+    ctx.stroke();
+
+    // Car on minimap
+    const mcx = cx + car.x * mmScale;
+    const mcy = cy - car.y * mmScale;
+    ctx.fillStyle = '#ff3333';
+    ctx.beginPath();
+    ctx.arc(mcx, mcy, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  /* ─────────────────────────────────────────────
+     Game flow
+  ───────────────────────────────────────────── */
+  function startGame() {
+    startScr.style.display = 'none';
+    gameoverScr.style.display = 'none';
+    resetGame();
+    gameRunning = true;
+  }
+
+  function endGame(reason) {
+    gameRunning = false;
+    if (score > bestScore) bestScore = score;
+    finalScore.textContent  = score;
+    bestComboD.textContent  = 'x' + bestCombo;
+    alltimeD.textContent    = bestScore;
+    const reasonEl = document.getElementById('end-reason');
+    if (reasonEl) {
+      reasonEl.textContent = reason || 'RACE COMPLETE';
+      reasonEl.style.color = reason === 'OFF ROAD!' ? '#ff4444' : '#ffc800';
+    }
+    gameoverScr.style.display = 'flex';
+  }
+
+  document.getElementById('start-btn').addEventListener('click', startGame);
+  document.getElementById('restart-btn').addEventListener('click', startGame);
+
+  /* ─────────────────────────────────────────────
+     Main loop
+  ───────────────────────────────────────────── */
+  let lastTime = 0;
+  function loop(ts) {
+    const dt = Math.min((ts - lastTime) / 1000, 0.05);
+    lastTime = ts;
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+})();
+</script>
+</body>
+</html>
